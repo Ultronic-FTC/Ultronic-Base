@@ -19,9 +19,9 @@ public class closeAutos {
 
     public static TuneablePose closeStartPose = new TuneablePose(19.2, 113.3, 180);
 
-    public static Command Close_21_Auto(Drive drive, Intake intake, boolean red) {
+    public static Command Close_21_Auto(Drive drive, Intake intake) {
         return Commands.sequence(
-                drive.setPose(() -> closeStartPose.getCorrectPose(red))
+                drive.setPose(closeStartPose::getPose)
 
 
 

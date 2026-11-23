@@ -30,12 +30,16 @@ import java.util.function.Supplier;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import edu.wpi.first.math.MathUtil;
 
 public class Drive extends SubsystemBase {
     private final Follower drive;
     private final KTelemetry telemetry;
 
     private SquIDController headingTelePID;
+
+    private boolean lowerGoal = true;
+    private double aimGoalX, aimGoalY, aimHeadingDegrees, aimErrorDegrees;
 
 
     private double distanceToGoal = 0;
@@ -47,6 +51,7 @@ public class Drive extends SubsystemBase {
         this.telemetry = telemetry;
 
         headingTelePID = new SquIDController(teleOP_Squid_P);
+        headingTelePID.enableContinuousInput(-180.0, 180.0);
     }
 
     @Override
@@ -139,6 +144,57 @@ public class Drive extends SubsystemBase {
                 Commands.run(() -> applyDrive(x, y, rotation, fieldCentric), this));
     }
 
+    public Command aimAtGoal(DoubleSupplier x, DoubleSupplier y, BooleanSupplier fieldCentric) {
+        return Commands.runOnce(this::startTeleopDrive, this).andThen(
+                Commands.run(() -> applyDrive(x, y, this::aimPower, fieldCentric), this));
+    }
+
+    private double aimPower() {
+        Pose pose = getPose();
+        if (!Double.isFinite(pose.x()) || !Double.isFinite(pose.y())
+                || !Double.isFinite(pose.heading())) {
+            return 0.0;
+        }
+
+        updateAimGoal(pose);
+        aimHeadingDegrees = Math.toDegrees(Math.atan2(aimGoalY - pose.y(), aimGoalX - pose.x()))
+                + TeleConstants.shooterHeadingOffsetDegrees;
+        aimErrorDegrees = MathUtil.inputModulus(
+                aimHeadingDegrees - Math.toDegrees(pose.heading()), -180.0, 180.0);
+
+        if (Math.abs(aimErrorDegrees) <= TeleConstants.aimToleranceDegrees) {
+            return 0.0;
+        }
+
+        return MathUtil.clamp(
+                headingTelePID.calculate(aimHeadingDegrees, Math.toDegrees(pose.heading())),
+                -TeleConstants.maxAimPower,
+                TeleConstants.maxAimPower);
+    }
+
+    private void updateAimGoal(Pose pose) {
+        double halfField = TeleConstants.fieldSize / 2.0;
+        double halfDeadband = TeleConstants.sideSwitchDeadband / 2.0;
+
+        if (pose.y() < halfField - halfDeadband) {
+            lowerGoal = true;
+        } else if (pose.y() > halfField + halfDeadband) {
+            lowerGoal = false;
+        }
+
+        aimGoalX = TeleConstants.goalX;
+        aimGoalY = TeleConstants.goalY(lowerGoal);
+    }
+
+    public double getDistanceToGoal() {
+        Pose pose = getPose();
+        if (!Double.isFinite(pose.x()) || !Double.isFinite(pose.y())) {
+            return Double.NaN;
+        }
+        updateAimGoal(pose);
+        return Math.hypot(aimGoalX - pose.x(), aimGoalY - pose.y());
+    }
+
     public Command driveToPose(Supplier<Pose> pose) {
         return followPath(() -> {
             Pose current = getPose();
@@ -169,35 +225,35 @@ public class Drive extends SubsystemBase {
         }));
     }
 
-    public Command driveTangential(boolean reversed, boolean red, TuneablePose endPose, TuneablePose... controlPoints) {
+    public Command driveTangential(boolean reversed, TuneablePose endPose, TuneablePose... controlPoints) {
         return Commands.runOnce(() -> {
             List<Pose> poses = new ArrayList<>();
             poses.add(getPose());
             for (TuneablePose controlPoint : controlPoints) {
-                poses.add(controlPoint.getCorrectPose(red));
+                poses.add(controlPoint.getPose());
             }
-            poses.add(endPose.getCorrectPose(red));
+            poses.add(endPose.getPose());
 
             Path path = Paths.curve(poses.toArray(new Pose[0]));
             startPath(reversed ? path.reverseTangent() : path.tangent());
         }, this).andThen(Commands.waitUntil(this::isFinished));
     }
 
-    public Command driveTangentialNear(boolean reversed, boolean red, double radiusInches,
+    public Command driveTangentialNear(boolean reversed, double radiusInches,
                                        TuneablePose endPose, TuneablePose... controlPoints) {
         return Commands.runOnce(() -> {
             List<Pose> poses = new ArrayList<>();
             poses.add(getPose());
             for (TuneablePose controlPoint : controlPoints) {
-                poses.add(controlPoint.getCorrectPose(red));
+                poses.add(controlPoint.getPose());
             }
-            poses.add(endPose.getCorrectPose(red));
+            poses.add(endPose.getPose());
 
             Path path = Paths.curve(poses.toArray(new Pose[0]));
             startPath(reversed ? path.reverseTangent() : path.tangent());
         }, this).andThen(Commands.waitUntil(() -> {
             Pose current = getPose();
-            Pose target = endPose.getCorrectPose(red);
+            Pose target = endPose.getPose();
             double dx = current.x() - target.x();
             double dy = current.y() - target.y();
             return dx * dx + dy * dy <= radiusInches * radiusInches;

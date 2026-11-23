@@ -20,13 +20,4 @@ public class TuneablePose {
         return new Pose(x, y, Math.toRadians(heading));
     }
 
-    public Pose getCorrectPose(boolean red)
-    {
-        return red ? getRedPose() : getPose();
-    }
-
-
-    public Pose getRedPose() {
-        return new Pose(144 - x, y, Math.toRadians(-heading));
-    }
 }
