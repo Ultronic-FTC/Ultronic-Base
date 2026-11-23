@@ -17,9 +17,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.teamcode.pedro.localizers.DriveEncoderConfig;
 import org.firstinspires.ftc.teamcode.pedro.procedures.OctoQuadTuner;
-import org.firstinspires.ftc.teamcode.pedro.procedures.PinpointTuner;
 
 public class Constants {
     // Placeholder values - run the "OctoQuad Tuner" procedure in Tuning.java and paste its

@@ -13,9 +13,9 @@ import org.firstinspires.ftc.teamcode.lib.wpilib.CommandGamepad;
 import org.firstinspires.ftc.teamcode.lib.wpilib.SlewRateLimiter;
 import org.firstinspires.ftc.teamcode.opmodes.OpModeConstants;
 import org.firstinspires.ftc.teamcode.subsystems.drive.Drive;
-import org.firstinspires.ftc.teamcode.subsystems.flywheel.Flywheel;
-import org.firstinspires.ftc.teamcode.subsystems.flywheel.FlywheelConstants;
 import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.shooter.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.shooter.ShooterConstants;
 import org.firstinspires.ftc.teamcode.subsystems.transfer.Transfer;
 
 
@@ -35,7 +35,7 @@ public class RobotContainer {
 
     private final Intake intake;
     private final Transfer transfer;
-    private final Flywheel flywheel;
+    private final Shooter shooter;
 
     private final CommandGamepad driverController;
 
@@ -66,7 +66,7 @@ public class RobotContainer {
 
         intake = new Intake(hwMap, telemetry);
         transfer = new Transfer(hwMap, telemetry);
-        flywheel = new Flywheel(hwMap, telemetry);
+        shooter = new Shooter(hwMap, telemetry);
 
         driverController = new CommandGamepad(gamepad1);
 
@@ -144,8 +144,8 @@ public class RobotContainer {
         driverController.rightBumper().whileTrue(Commands.run(() -> intake.setPower(1.0), intake));
         driverController.leftBumper().whileTrue(Commands.run(() -> transfer.setPower(1.0), transfer));
 
-        driverController.a().onTrue(flywheel.setTarget(() -> FlywheelConstants.shootVelocity));
-        driverController.b().onTrue(flywheel.setTarget(() -> 0.0));
+        driverController.a().onTrue(shooter.setTarget(() -> ShooterConstants.shootVelocity));
+        driverController.b().onTrue(shooter.stop());
     }
 
     public Command getAutoCommand(OpModeConstants auto) {
