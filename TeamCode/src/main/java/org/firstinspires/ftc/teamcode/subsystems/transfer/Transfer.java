@@ -35,16 +35,16 @@ public class Transfer extends SubsystemBase {
         }
     }
 
-    public void setPower(double power) {
+    private void applyPower(double power) {
         transfer.set(power);
     }
 
-    public static Command setPower(Transfer transfer, DoubleSupplier power) {
-        return Commands.run(() -> transfer.setPower(power.getAsDouble()), transfer);
+    public Command setPower(DoubleSupplier power) {
+        return Commands.run(() -> applyPower(power.getAsDouble()), this);
     }
 
-    public static Command setPower(Transfer transfer, double power) {
-        return setPower(transfer, () -> power);
+    public Command setPower(double power) {
+        return setPower(() -> power);
     }
     public BooleanSupplier transferRunning() {
         return () -> Math.abs(transfer.motor.getPower()) > 0.1;

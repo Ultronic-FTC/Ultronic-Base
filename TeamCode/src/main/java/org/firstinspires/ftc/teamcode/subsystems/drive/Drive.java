@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.subsystems.drive;
 
 import static org.firstinspires.ftc.teamcode.subsystems.drive.TeleConstants.teleOP_Squid_P;
 
+import com.pedropathing.api.Paths;
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.Follower;
 
@@ -16,8 +17,12 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.lib.controller.SquIDController;
 import org.firstinspires.ftc.teamcode.lib.util.KTelemetry;
+import org.firstinspires.ftc.teamcode.commands.PoseStorage;
+import org.firstinspires.ftc.teamcode.commands.TuneablePose;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
@@ -81,7 +86,7 @@ public class Drive extends SubsystemBase {
         drive.manual();
     }
 
-    public void drive(DoubleSupplier xSupplier, DoubleSupplier ySupplier, DoubleSupplier rotationSupplier, BooleanSupplier isFieldCentric) {
+    private void applyDrive(DoubleSupplier xSupplier, DoubleSupplier ySupplier, DoubleSupplier rotationSupplier, BooleanSupplier isFieldCentric) {
         if (isFieldCentric.getAsBoolean()) {
             DrivePowers powers = ManualDrive.fieldCentric(xSupplier.getAsDouble() , ySupplier.getAsDouble(), rotationSupplier.getAsDouble(),drive.pose().heading());
             drive.manual(powers);
@@ -125,8 +130,122 @@ public class Drive extends SubsystemBase {
         return drive.completion();
     }
 
-    public void followPath(Path path) {
+    private void startPath(Path path) {
         drive.follow(path);
+    }
+
+    public Command drive(DoubleSupplier x, DoubleSupplier y, DoubleSupplier rotation, BooleanSupplier fieldCentric) {
+        return Commands.runOnce(this::startTeleopDrive, this).andThen(
+                Commands.run(() -> applyDrive(x, y, rotation, fieldCentric), this));
+    }
+
+    public Command driveToPose(Supplier<Pose> pose) {
+        return followPath(() -> {
+            Pose current = getPose();
+            Pose target = pose.get();
+            return Paths.line(current, target).linear(current, target);
+        });
+    }
+
+    public Command driveToPose(Supplier<Pose> pose, Command command, DoubleSupplier activationPoint) {
+        return Commands.parallel(
+                driveToPose(pose),
+                Commands.sequence(
+                        Commands.waitUntil(() -> getPathT() > activationPoint.getAsDouble()),
+                        command));
+    }
+
+    public Command driveNearPoint(Supplier<Pose> pose, double radiusInches) {
+        return Commands.runOnce(() -> {
+            Pose current = getPose();
+            Pose target = pose.get();
+            startPath(Paths.line(current, target).linear(current, target));
+        }, this).andThen(Commands.waitUntil(() -> {
+            Pose current = getPose();
+            Pose target = pose.get();
+            double dx = current.x() - target.x();
+            double dy = current.y() - target.y();
+            return dx * dx + dy * dy <= radiusInches * radiusInches;
+        }));
+    }
+
+    public Command driveTangential(boolean reversed, boolean red, TuneablePose endPose, TuneablePose... controlPoints) {
+        return Commands.runOnce(() -> {
+            List<Pose> poses = new ArrayList<>();
+            poses.add(getPose());
+            for (TuneablePose controlPoint : controlPoints) {
+                poses.add(controlPoint.getCorrectPose(red));
+            }
+            poses.add(endPose.getCorrectPose(red));
+
+            Path path = Paths.curve(poses.toArray(new Pose[0]));
+            startPath(reversed ? path.reverseTangent() : path.tangent());
+        }, this).andThen(Commands.waitUntil(this::isFinished));
+    }
+
+    public Command driveTangentialNear(boolean reversed, boolean red, double radiusInches,
+                                       TuneablePose endPose, TuneablePose... controlPoints) {
+        return Commands.runOnce(() -> {
+            List<Pose> poses = new ArrayList<>();
+            poses.add(getPose());
+            for (TuneablePose controlPoint : controlPoints) {
+                poses.add(controlPoint.getCorrectPose(red));
+            }
+            poses.add(endPose.getCorrectPose(red));
+
+            Path path = Paths.curve(poses.toArray(new Pose[0]));
+            startPath(reversed ? path.reverseTangent() : path.tangent());
+        }, this).andThen(Commands.waitUntil(() -> {
+            Pose current = getPose();
+            Pose target = endPose.getCorrectPose(red);
+            double dx = current.x() - target.x();
+            double dy = current.y() - target.y();
+            return dx * dx + dy * dy <= radiusInches * radiusInches;
+        }));
+    }
+
+    @SafeVarargs
+    public final Command driveLinear(Supplier<Pose> endPose, DoubleSupplier endHeading,
+                                     Supplier<Pose>... controlPoints) {
+        return Commands.runOnce(() -> {
+            Pose startPose = getPose();
+            List<Pose> poses = new ArrayList<>();
+            poses.add(startPose);
+            for (Supplier<Pose> controlPoint : controlPoints) {
+                poses.add(controlPoint.get());
+            }
+            poses.add(endPose.get());
+
+            Path path = poses.size() > 2
+                    ? Paths.curve(poses.toArray(new Pose[0]))
+                    : Paths.line(startPose, endPose.get());
+            startPath(path.linear(startPose.heading(), endHeading.getAsDouble()));
+        }, this).andThen(Commands.waitUntil(this::isFinished));
+    }
+
+    public Command setPose(Supplier<Pose> pose) {
+        return Commands.runOnce(() -> setPose(pose.get()), this);
+    }
+
+    public Command setHeading(DoubleSupplier heading) {
+        return Commands.runOnce(() -> {
+            Pose current = getPose();
+            setPose(new Pose(current.x(), current.y(), heading.getAsDouble()));
+        }, this);
+    }
+
+    public Command turn(DoubleSupplier angleDegrees) {
+        return Commands.runOnce(() -> {
+            Pose current = getPose();
+            drive.hold(new Pose(
+                    current.x(),
+                    current.y(),
+                    current.heading() + Math.toRadians(angleDegrees.getAsDouble())));
+        }, this).andThen(Commands.waitUntil(this::isFinished));
+    }
+
+    public Command setPoseStorage(Supplier<Pose> pose) {
+        return Commands.runOnce(() -> PoseStorage.currentPose = pose.get(), this);
     }
 
     public boolean isFinished() {
@@ -144,17 +263,19 @@ public class Drive extends SubsystemBase {
 
     }
 
-    public static Command followPath(Drive drive, Pose startPose, Path path) {
-        return Commands.runOnce(() -> drive.setPose(startPose), drive)
-                .andThen(Commands.runOnce(() -> drive.followPath(path), drive));
+    public Command followPath(Pose startPose, Path path) {
+        return Commands.runOnce(() -> setPose(startPose), this)
+                .andThen(Commands.runOnce(() -> startPath(path), this));
     }
 
-    public static Command followPath(Drive drive, Path path) {
-        return Commands.runOnce(() -> drive.followPath(path), drive).andThen(Commands.waitUntil(drive::isFinished));
+    public Command followPath(Path path) {
+        return Commands.runOnce(() -> startPath(path), this)
+                .andThen(Commands.waitUntil(this::isFinished));
     }
 
-    public static Command followPath(Drive drive, Supplier<Path> path) {
-        return Commands.runOnce(() -> drive.followPath(path.get()), drive).andThen(Commands.waitUntil(drive::isFinished));
+    public Command followPath(Supplier<Path> path) {
+        return Commands.runOnce(() -> startPath(path.get()), this)
+                .andThen(Commands.waitUntil(this::isFinished));
     }
     public Follower getFollower() {
         return drive;

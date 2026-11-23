@@ -8,7 +8,6 @@ import com.bylazar.configurables.annotations.Configurable;
 import org.firstinspires.ftc.teamcode.commands.TuneablePose;
 import org.firstinspires.ftc.teamcode.subsystems.drive.Drive;
 import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
-import org.firstinspires.ftc.teamcode.commands.DriveCommands;
 
 
 import edu.wpi.first.wpilibj2.command.Command;
@@ -22,7 +21,7 @@ public class closeAutos {
 
     public static Command Close_21_Auto(Drive drive, Intake intake, boolean red) {
         return Commands.sequence(
-                DriveCommands.setPose(drive, ()-> closeStartPose.getCorrectPose(red))
+                drive.setPose(() -> closeStartPose.getCorrectPose(red))
 
 
 

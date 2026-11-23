@@ -46,16 +46,16 @@ public class Intake extends SubsystemBase {
         }
     }
 
-    public void setPower(double power) {
+    private void applyPower(double power) {
         intake.set(-power);
     }
 
-    public static Command setPower(Intake intake, DoubleSupplier power) {
-        return Commands.run(() -> intake.setPower(power.getAsDouble()), intake);
+    public Command setPower(DoubleSupplier power) {
+        return Commands.run(() -> applyPower(power.getAsDouble()), this);
     }
 
-    public static Command setPower(Intake intake, double power) {
-        return setPower(intake, () -> power);
+    public Command setPower(double power) {
+        return setPower(() -> power);
     }
     public BooleanSupplier intakeRunning() {
         return () -> Math.abs(intake.motor.getPower()) > 0.1;

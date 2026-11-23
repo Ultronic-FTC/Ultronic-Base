@@ -5,7 +5,6 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
-import org.firstinspires.ftc.teamcode.commands.DriveCommands;
 import org.firstinspires.ftc.teamcode.commands.TuneablePose;
 import org.firstinspires.ftc.teamcode.commands.auto.closeAutos;
 import org.firstinspires.ftc.teamcode.lib.util.KTelemetry;
@@ -104,12 +103,12 @@ public class RobotContainer {
 
 
     public void setDefaultCommands(){
-        intake.setDefaultCommand(Commands.run(() -> intake.setPower(0.0), intake));
-        transfer.setDefaultCommand(Commands.run(() -> transfer.setPower(0.0), transfer));
+        intake.setDefaultCommand(intake.setPower(0.0));
+        transfer.setDefaultCommand(transfer.setPower(0.0));
 
         if (isRed) {
             drive.setDefaultCommand(
-                    DriveCommands.drive(drive,
+                    drive.drive(
                             () -> (driverController.getLeftY()*-1),
                             () -> (driverController.getLeftX()*-1),
                             () -> (-(driverController.getRightX())*0.9),
@@ -119,7 +118,7 @@ public class RobotContainer {
             );
         } else {
             drive.setDefaultCommand(
-                    DriveCommands.drive(drive,
+                    drive.drive(
                             () -> (driverController.getLeftY()*1),
                             () -> (driverController.getLeftX()*1),
                             () -> (-(driverController.getRightX())*0.9),
@@ -136,13 +135,13 @@ public class RobotContainer {
 
         driverController.start().onTrue(
                 Commands.either(
-                        DriveCommands.setPose(drive, ()-> redStartPose.getPose()),
-                        DriveCommands.setPose(drive, ()-> blueStartPose.getPose()),
+                        drive.setPose(() -> redStartPose.getPose()),
+                        drive.setPose(() -> blueStartPose.getPose()),
                         ()->isRed)
         );
 
-        driverController.rightBumper().whileTrue(Commands.run(() -> intake.setPower(1.0), intake));
-        driverController.leftBumper().whileTrue(Commands.run(() -> transfer.setPower(1.0), transfer));
+        driverController.rightBumper().whileTrue(intake.setPower(1.0));
+        driverController.leftBumper().whileTrue(transfer.setPower(1.0));
 
         driverController.a().onTrue(shooter.setTarget(() -> ShooterConstants.shootVelocity));
         driverController.b().onTrue(shooter.stop());
